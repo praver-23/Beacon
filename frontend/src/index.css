@@ -1,0 +1,134 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+:root {
+  /* User-supplied brand colors */
+  --color-primary: #099197; /* Teal - Action & Focus */
+  --color-accent: #ebd3a2;  /* Soft Gold - Highlights & Motivation */
+  --color-surface: #a5c8d1; /* Soft Blue - UI Cards & Backgrounds */
+  --color-txt: #2D3748;    /* Dark Slate - Readable body */
+
+  /* Extra solid brand tints */
+  --color-pastel-lavender: #E5DEFF;
+  --color-pastel-blush: #FCE7F3;
+  --color-pastel-sky: #E0F2FE;
+  --color-pastel-mint: #ECFDF5;
+  --color-pastel-sand: #FEF3C7;
+}
+
+@theme {
+  /* Map CSS color variables to Tailwind custom colors */
+  --color-primary: var(--color-primary);
+  --color-accent: var(--color-accent);
+  --color-surface: var(--color-surface);
+  --color-txt: var(--color-txt);
+
+  /* Solid brand support colors */
+  --color-pastel-lavender: var(--color-pastel-lavender);
+  --color-pastel-blush: var(--color-pastel-blush);
+  --color-pastel-sky: var(--color-pastel-sky);
+  --color-pastel-mint: var(--color-pastel-mint);
+  --color-pastel-sand: var(--color-pastel-sand);
+
+  /* Fonts */
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+  --font-display: "Fredoka", sans-serif;
+
+  /* Custom Border Radius */
+  --radius-bezel-outer: 2rem;
+  --radius-bezel-inner: calc(2rem - 0.375rem);
+  --radius-bezel-outer-lg: 2.5rem;
+  --radius-bezel-inner-lg: calc(2.5rem - 0.5rem);
+
+  /* Custom Animations (No gradient dependent scales, purely opacity & position translation) */
+  --animate-fade-in-up: fadeInUp 0.8s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  --animate-float-slow: floatSlow 6s ease-in-out infinite;
+  --animate-float-medium: floatMedium 4s ease-in-out infinite;
+  --animate-pulse-subtle: pulseSubtle 3s ease-in-out infinite;
+
+  @keyframes fadeInUp {
+    0% { opacity: 0; transform: translateY(1.5rem); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes floatSlow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes floatMedium {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-6px) rotate(0.5deg); }
+  }
+  @keyframes pulseSubtle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.9; }
+  }
+}
+
+@layer base {
+  body {
+    background-color: #F8FAFC; /* Solid slate background */
+    color: var(--color-txt);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    color: var(--color-txt);
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Flat Brand Utilities in Tailwind CSS v4 */
+@utility bg-flat-brand {
+  background-color: #F8FAFC;
+}
+
+@utility double-bezel-outer {
+  border-radius: var(--radius-bezel-outer);
+  background-color: rgba(165, 200, 209, 0.15); /* Solid Surface tint (15%) */
+  border: 1px solid rgba(165, 200, 209, 0.35); /* Solid Surface border (35%) */
+  padding: 0.5rem;
+}
+
+@utility double-bezel-inner {
+  border-radius: var(--radius-bezel-inner);
+  background-color: #FFFFFF; /* Pure flat white content surface */
+  padding: 1.5rem;
+  border: 1px solid rgba(165, 200, 209, 0.45); /* Solid Surface border (45%) */
+}
+
+@utility transition-fluid {
+  transition-property: all;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  transition-duration: 500ms;
+}
+
+@utility nav-backdrop {
+  background-color: #FFFFFF; /* Flat solid white navbar */
+  border-bottom: 1px solid rgba(165, 200, 209, 0.3);
+}
+
+/* Thin premium scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-surface);
+  border-radius: 9999px;
+  transition: all 0.3s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-primary);
+}
