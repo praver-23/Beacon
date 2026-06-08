@@ -21,7 +21,11 @@ import {
   Heart,
   Menu,
   X,
-  Info
+  Info,
+  User,
+  Award,
+  Settings,
+  Check
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -45,14 +49,46 @@ export default function App() {
   const [apiOnline, setApiOnline] = useState(false);
   
   // Navigation State
-  // Possible tabs: "calendar", "timer", "analytics", "about"
-  const [activeTab, setActiveTab] = useState("calendar");
+  // Possible tabs: "workspace", "timer", "progress", "profile", "about"
+  const [activeTab, setActiveTab] = useState("workspace");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    return localStorage.getItem("beacon_sidebar_collapsed") === "true";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("beacon_sidebar_collapsed", String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
   
   // Task input state
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskCategory, setNewTaskCategory] = useState("Study");
+  const [customCategory, setCustomCategory] = useState("");
   
+  // Profile settings state
+  const [profileName, setProfileName] = useState(() => {
+    return localStorage.getItem("beacon_profile_name") || "John Doe";
+  });
+  const [profileMajor, setProfileMajor] = useState(() => {
+    return localStorage.getItem("beacon_profile_major") || "Educational Technology";
+  });
+  const [profileTargetHours, setProfileTargetHours] = useState(() => {
+    return parseInt(localStorage.getItem("beacon_profile_target_hours") || "4", 10);
+  });
+  
+  // Save profile state to localStorage
+  useEffect(() => {
+    localStorage.setItem("beacon_profile_name", profileName);
+  }, [profileName]);
+
+  useEffect(() => {
+    localStorage.setItem("beacon_profile_major", profileMajor);
+  }, [profileMajor]);
+
+  useEffect(() => {
+    localStorage.setItem("beacon_profile_target_hours", String(profileTargetHours));
+  }, [profileTargetHours]);
+
   // Stopwatch state
   const [timerTime, setTimerTime] = useState(0);
   const [timerActive, setTimerActive] = useState(false);
@@ -217,8 +253,11 @@ export default function App() {
     if (!newTaskTitle.trim()) return;
 
     const taskTitle = newTaskTitle.trim();
-    const taskCat = newTaskCategory;
+    // Use custom tag if filled, else standard button tag selection
+    const taskCat = customCategory.trim() ? customCategory.trim() : newTaskCategory;
+    
     setNewTaskTitle("");
+    setCustomCategory("");
 
     if (apiOnline) {
       try {
@@ -395,7 +434,7 @@ export default function App() {
     triggerStreakCelebration();
   };
 
-  // --- COACH ADVICE ENGINE ---
+  // --- SNOWY ADVICE ENGINE ---
   useEffect(() => {
     const generateAdvice = () => {
       const { completion_rate, current_streak, total_focus_seconds, total_tasks } = stats;
@@ -403,19 +442,19 @@ export default function App() {
 
       if (total_tasks === 0) {
         setCoachMessage(
-          "Welcome to Beacon! Ready to work? Add a small, simple goal in your Calendar Workspace to get started today. You've got this! 🌱"
+          `Welcome to Beacon, ${profileName}! Ready to study? Add your first milestone task in your Workspace tab to get started. ❄️`
         );
       } else if (current_streak > 0 && completion_rate >= 80) {
         setCoachMessage(
-          `Sensational effort! You have kept your streak active for ${current_streak} days, finishing ${completion_rate}% of your tasks. Let's keep it up! 🚀`
+          `Sensational effort, ${profileName}! You've kept your streak active for ${current_streak} days and completed ${completion_rate}% of your tasks. Snowy is proud! 🦉❄️`
         );
       } else if (current_streak > 0) {
         setCoachMessage(
-          `Keep the flame lit! You've logged focus for ${current_streak} days straight. Remember: small daily milestones add up to massive results. 💡`
+          `Keep the fire burning in the snow! You've logged focus for ${current_streak} days straight. Remember: small daily milestones add up to massive results. 💡`
         );
       } else if (focusMinutes > 30) {
         setCoachMessage(
-          `Fantastic block! You have logged ${focusMinutes} minutes of study timer focus. Rest your eyes, take a stretch, and keep going! ☕`
+          `Fantastic block, ${profileName}! You've logged ${focusMinutes} minutes of deep focus. Take a warm drink and rest your eyes! ☕`
         );
       } else if (completion_rate === 0) {
         setCoachMessage(
@@ -423,12 +462,12 @@ export default function App() {
         );
       } else {
         setCoachMessage(
-          "Progress is built brick by brick, page by page. Focus on the process, and the results will take care of themselves. 🌟"
+          "Step by step, progress is built. Snowy suggests breaking big goals down into smaller, bite-sized tasks. 🌟"
         );
       }
     };
     generateAdvice();
-  }, [stats]);
+  }, [stats, profileName]);
 
   // --- CELEBRATION ANIMATIONS ---
   const triggerConfetti = (scalar) => {
@@ -478,14 +517,16 @@ export default function App() {
     ].filter(Boolean).join(":");
   };
 
-  const getHeatmapGrid = () => {
+  // --- GITHUB FULL YEAR HEATMAP ---
+  const getFullYearHeatmapGrid = () => {
     const grid = [];
     const today = new Date();
     
+    // We go back 52 weeks (364 days) plus padding to align the first week to Sunday
     const startDate = new Date();
-    startDate.setDate(today.getDate() - 111);
+    startDate.setDate(today.getDate() - 364);
     const startDay = startDate.getDay();
-    startDate.setDate(startDate.getDate() - startDay);
+    startDate.setDate(startDate.getDate() - startDay); // Shift back to Sunday
 
     const datePtr = new Date(startDate);
     while (datePtr <= today) {
@@ -494,6 +535,7 @@ export default function App() {
       grid.push({
         date: dateStr,
         dayOfWeek: datePtr.getDay(),
+        month: datePtr.getMonth(),
         count: match ? match.count : 0
       });
       datePtr.setDate(datePtr.getDate() + 1);
@@ -501,48 +543,125 @@ export default function App() {
     return grid;
   };
 
-  const heatmapGrid = getHeatmapGrid();
-
-  const columns = [];
-  let currentWeek = [];
+  const fullYearHeatmapGrid = getFullYearHeatmapGrid();
   
-  heatmapGrid.forEach((cell, idx) => {
-    currentWeek.push(cell);
-    if (cell.dayOfWeek === 6 || idx === heatmapGrid.length - 1) {
-      if (idx < 7 && currentWeek.length < 7) {
-        const padding = Array(7 - currentWeek.length).fill(null);
-        currentWeek = [...padding, ...currentWeek];
+  // Group fullYearHeatmapGrid into weeks
+  const fullYearColumns = [];
+  let currentFullWeek = [];
+  
+  fullYearHeatmapGrid.forEach((cell, idx) => {
+    currentFullWeek.push(cell);
+    if (cell.dayOfWeek === 6 || idx === fullYearHeatmapGrid.length - 1) {
+      if (idx < 7 && currentFullWeek.length < 7) {
+        const padding = Array(7 - currentFullWeek.length).fill(null);
+        currentFullWeek = [...padding, ...currentFullWeek];
       }
-      columns.push(currentWeek);
-      currentWeek = [];
+      fullYearColumns.push(currentFullWeek);
+      currentFullWeek = [];
     }
   });
 
-  const getCellColor = (count) => {
-    if (count === 0) return "bg-slate-100 hover:bg-slate-200 border-slate-200";
-    if (count <= 1) return "bg-primary/20 hover:bg-primary/30 border-primary/20 text-primary";
-    if (count <= 3) return "bg-primary/45 hover:bg-primary/55 border-primary/30 text-white";
-    if (count <= 5) return "bg-primary/70 hover:bg-primary/85 border-primary/50 text-white";
-    return "bg-primary hover:bg-primary border-primary text-white";
+  // Extract Month Labels aligned above columns
+  const getMonthLabels = () => {
+    const labels = [];
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let lastMonth = -1;
+    
+    fullYearColumns.forEach((week, weekIdx) => {
+      // Find the first valid day in the week
+      const firstValidDay = week.find(day => day !== null);
+      if (firstValidDay) {
+        const currentMonth = firstValidDay.month;
+        if (currentMonth !== lastMonth) {
+          labels.push({ weekIdx, label: monthNames[currentMonth] });
+          lastMonth = currentMonth;
+        }
+      }
+    });
+    return labels;
   };
 
-  const handleCellClick = (cell) => {
-    if (!cell || cell.count === 0) {
-      setHeatmapCellDetails(null);
-      return;
-    }
-    
-    const dateStr = cell.date;
-    const dayTasks = tasks.filter(t => t.created_at.startsWith(dateStr));
-    const dayLogs = logs.filter(l => l.created_at.startsWith(dateStr));
-    
-    setHeatmapCellDetails({
-      date: dateStr,
-      count: cell.count,
-      tasks: dayTasks,
-      logs: dayLogs
-    });
+  const monthLabels = getMonthLabels();
+
+  const getCellColor = (count) => {
+    if (count === 0) return "bg-slate-100 border-slate-200";
+    if (count <= 1) return "bg-primary/20 border-primary/20 text-primary";
+    if (count <= 3) return "bg-primary/45 border-primary/30 text-white";
+    if (count <= 5) return "bg-primary/70 border-primary/50 text-white";
+    return "bg-primary border-primary text-white";
   };
+
+  // Total activity counts in the past year
+  const totalYearActivity = stats.heatmap.reduce((acc, curr) => {
+    // Check if within past 365 days
+    const today = new Date();
+    const cutoff = new Date();
+    cutoff.setDate(today.getDate() - 365);
+    const cellDate = new Date(curr.date);
+    if (cellDate >= cutoff && cellDate <= today) {
+      return acc + curr.count;
+    }
+    return acc;
+  }, 0);
+
+  // --- DYNAMIC GAMIFIED BADGES ---
+  const badgesList = [
+    {
+      id: "early_bird",
+      name: "Early Bird",
+      desc: "Complete a milestone task before 9:00 AM",
+      icon: Sun,
+      color: "text-amber-500 bg-amber-50 border-amber-200",
+      check: () => {
+        return tasks.some(t => {
+          if (!t.completed) return false;
+          // Parse created_at hour
+          try {
+            const date = new Date(t.created_at);
+            // Translate to local hour, check if < 9
+            const hour = date.getHours();
+            return hour < 9;
+          } catch {
+            return false;
+          }
+        });
+      }
+    },
+    {
+      id: "deep_focus",
+      name: "Deep Focus Master",
+      desc: "Log a stopwatch focus session longer than 45 minutes",
+      icon: Clock,
+      color: "text-sky-500 bg-sky-50 border-sky-200",
+      check: () => {
+        return logs.some(l => l.duration_seconds >= 2700);
+      }
+    },
+    {
+      id: "streak_pioneer",
+      name: "Streak Pioneer",
+      desc: "Achieve a consistent study streak of 3 or more days",
+      icon: Flame,
+      color: "text-orange-500 bg-orange-50 border-orange-200",
+      check: () => stats.longest_streak >= 3
+    },
+    {
+      id: "consistent_scholar",
+      name: "Consistent Scholar",
+      desc: "Complete at least 5 study milestones",
+      icon: CheckSquare,
+      color: "text-emerald-500 bg-emerald-50 border-emerald-200",
+      check: () => stats.completed_tasks >= 5
+    },
+    {
+      id: "productivity_sage",
+      name: "Productivity Sage",
+      desc: "Log a cumulative total of 5 focus hours",
+      icon: Award,
+      color: "text-purple-500 bg-purple-50 border-purple-200",
+      check: () => stats.total_focus_seconds >= 18000 // 5 hours * 3600 secs
+    }
+  ];
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row relative">
@@ -578,9 +697,9 @@ export default function App() {
       )}
 
       {/* LEFT SIDEBAR NAVIGATION DRAWER */}
-      <aside className={`fixed top-0 bottom-0 left-0 w-64 bg-white border-r border-surface/30 flex flex-col p-6 z-50 transition-transform duration-300 md:translate-x-0 ${
+      <aside className={`fixed top-0 bottom-0 left-0 w-64 bg-white border-r border-surface/30 flex flex-col p-6 z-50 transition-transform duration-300 ${
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
-      }`}>
+      } ${sidebarCollapsed ? "md:-translate-x-full" : "md:translate-x-0"}`}>
         {/* Branding & Logo */}
         <div className="flex items-center gap-3 mb-8">
           <img src="/logo.png" alt="Beacon Logo" className="w-10 h-10 object-contain rounded-lg shadow-sm" />
@@ -588,6 +707,14 @@ export default function App() {
             <h1 className="font-display text-xl font-bold text-txt leading-none">Beacon</h1>
             <span className="text-[10px] text-surface font-extrabold tracking-widest uppercase block mt-1">Student Hub</span>
           </div>
+          {/* Collapse sidebar button */}
+          <button
+            onClick={() => setSidebarCollapsed(true)}
+            className="text-txt/55 hover:text-primary hover:bg-slate-100 p-1.5 rounded-lg transition-fluid hidden md:block ml-auto shrink-0 animate-pulse-subtle"
+            title="Collapse Sidebar"
+          >
+            <X className="w-4.5 h-4.5" />
+          </button>
         </div>
 
         {/* Streak Indicator Widget */}
@@ -607,17 +734,17 @@ export default function App() {
         <nav className="flex-grow space-y-1.5">
           <button
             onClick={() => {
-              setActiveTab("calendar");
+              setActiveTab("workspace");
               setSidebarOpen(false);
             }}
             className={`w-full flex items-center gap-3.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide transition-fluid border ${
-              activeTab === "calendar"
+              activeTab === "workspace"
                 ? "bg-primary text-white border-primary shadow-sm"
                 : "text-txt/70 hover:text-txt hover:bg-slate-50 border-transparent"
             }`}
           >
             <Calendar className="w-4.5 h-4.5 shrink-0" />
-            <span>Calendar Workspace</span>
+            <span>Workspace</span>
           </button>
 
           <button
@@ -637,17 +764,17 @@ export default function App() {
 
           <button
             onClick={() => {
-              setActiveTab("analytics");
+              setActiveTab("progress");
               setSidebarOpen(false);
             }}
             className={`w-full flex items-center gap-3.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide transition-fluid border ${
-              activeTab === "analytics"
+              activeTab === "progress"
                 ? "bg-primary text-white border-primary shadow-sm"
                 : "text-txt/70 hover:text-txt hover:bg-slate-50 border-transparent"
             }`}
           >
             <TrendingUp className="w-4.5 h-4.5 shrink-0" />
-            <span>Analytics Dashboard</span>
+            <span>Daily Progress</span>
           </button>
 
           <button
@@ -666,24 +793,70 @@ export default function App() {
           </button>
         </nav>
 
+        {/* Profile Button at the bottom near footer/badge */}
+        <div className="pt-4 border-t border-slate-100 mb-4">
+          <button
+            onClick={() => {
+              setActiveTab("profile");
+              setSidebarOpen(false);
+            }}
+            className={`w-full flex items-center gap-3.5 px-4.5 py-3 rounded-xl text-xs font-bold tracking-wide transition-fluid border ${
+              activeTab === "profile"
+                ? "bg-primary text-white border-primary shadow-sm"
+                : "text-txt/70 hover:text-txt hover:bg-slate-50 border-transparent"
+            }`}
+          >
+            <User className="w-4.5 h-4.5 shrink-0" />
+            <span>My Profile</span>
+          </button>
+        </div>
+
         {/* Database Sync Status Badge at bottom */}
         <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${apiOnline ? "bg-emerald-500" : "bg-amber-400"} animate-pulse`} />
             <span className="text-[10px] font-bold text-txt/55">
-              {apiOnline ? "Database Synced" : "Local Database"}
+              {apiOnline ? "Synced" : "Local Mode"}
             </span>
           </div>
-          <span className="text-[9px] font-bold text-txt/30">v1.2.0</span>
+          <span className="text-[9px] font-bold text-txt/30">v1.3.0</span>
         </div>
       </aside>
 
       {/* RIGHT MAIN CONTENT PANEL */}
-      <main className="flex-grow min-h-screen flex flex-col md:pl-64 pt-16 md:pt-0">
-        <div className="flex-grow w-full max-w-4xl mx-auto px-6 py-10 z-10">
+      <main className={`flex-grow min-h-screen flex flex-col pt-16 md:pt-0 transition-fluid ${
+        sidebarCollapsed ? "md:pl-0" : "md:pl-64"
+      }`}>
+        {/* Floating Sidebar Expand Button (visible in desktop only when collapsed) */}
+        {sidebarCollapsed && (
+          <button
+            onClick={() => setSidebarCollapsed(false)}
+            className="fixed top-6 left-6 z-40 bg-white border border-slate-200 hover:bg-slate-50 text-txt p-2.5 rounded-xl transition-fluid hidden md:flex items-center justify-center shadow-sm active:scale-95 animate-pulse-subtle"
+            title="Expand Sidebar"
+          >
+            <Menu className="w-4.5 h-4.5" />
+          </button>
+        )}
+
+        <div className="flex-grow w-full max-w-4xl mx-auto px-6 py-10 z-10 relative">
           
-          {/* TAB 1: CALENDAR WORKSPACE */}
-          {activeTab === "calendar" && (
+          {/* PROFILE QUICK ACCESS BUTTON (TOP RIGHT) */}
+          <div className="absolute top-10 right-6 hidden md:block">
+            <button
+              onClick={() => setActiveTab("profile")}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border bg-white shadow-2xs hover:bg-slate-50 transition-fluid text-[11px] font-bold text-txt active:scale-95 ${
+                activeTab === "profile" ? "border-primary text-primary" : "border-slate-200"
+              }`}
+            >
+              <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center text-xs">
+                🎓
+              </div>
+              <span>{profileName}</span>
+            </button>
+          </div>
+          
+          {/* TAB 1: WORKSPACE */}
+          {activeTab === "workspace" && (
             <div className="space-y-8 animate-fade-in-up">
               
               {/* Header Title block */}
@@ -692,18 +865,18 @@ export default function App() {
                   <Sparkles className="w-3 h-3" />
                   <span>Student Organizer</span>
                 </span>
-                <h2 className="text-3xl font-extrabold text-txt">Calendar Workspace</h2>
+                <h2 className="text-3xl font-extrabold text-txt">Workspace</h2>
                 <p className="text-xs text-txt/60 font-semibold mt-1">Manage and track your milestones and daily course tasks.</p>
               </div>
 
-              {/* Coach Advice card */}
+              {/* Snowy Advice card */}
               <div className="double-bezel-outer">
                 <div className="double-bezel-inner flex flex-col sm:flex-row items-center gap-4">
                   <div className="w-12 h-12 rounded-full bg-accent/30 border border-accent/60 flex items-center justify-center text-txt text-xl shrink-0">
                     🦉
                   </div>
                   <div>
-                    <span className="text-[9px] uppercase tracking-wider text-primary font-extrabold block mb-0.5">COACH BEACON</span>
+                    <span className="text-[9px] uppercase tracking-wider text-primary font-extrabold block mb-0.5">SNOWY INSIGHT</span>
                     <p className="text-xs font-semibold text-txt/80 italic leading-relaxed">
                       "{coachMessage}"
                     </p>
@@ -714,10 +887,24 @@ export default function App() {
               {/* Workspace Task Board */}
               <div className="double-bezel-outer">
                 <div className="double-bezel-inner">
-                  <div className="flex items-center justify-between mb-6 pb-3 border-b border-slate-100">
-                    <span className="text-sm font-bold text-txt">Workspace Milestones</span>
-                    <span className="text-2xs font-extrabold bg-slate-100 text-txt/60 px-3 py-1 rounded-full border border-slate-250">
-                      {tasks.filter(t => !t.completed).length} Tasks Left
+                  
+                  {/* Dynamic Date Header directly on top of Daily Tasks */}
+                  <div className="mb-4 pb-2 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between">
+                    <div>
+                      <span className="text-2xs font-extrabold uppercase tracking-widest text-primary/80 block">Current Workspace Date</span>
+                      <h3 className="text-sm font-bold text-txt">
+                        {new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                      </h3>
+                    </div>
+                    <span className="text-3xs font-extrabold uppercase tracking-wider text-txt/45 mt-1 sm:mt-0">
+                      Daily Milestones
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-xs font-bold text-txt">My Objectives</span>
+                    <span className="text-3xs font-extrabold bg-slate-100 text-txt/60 px-3 py-1 rounded-full border border-slate-200">
+                      {tasks.filter(t => !t.completed).length} Pending
                     </span>
                   </div>
 
@@ -740,15 +927,18 @@ export default function App() {
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 items-center">
+                    <div className="flex flex-wrap gap-2.5 items-center">
                       <span className="text-[9px] uppercase font-bold text-txt/40 tracking-wider">Tag:</span>
                       {["Study", "Project", "Writing", "Reading", "General"].map(cat => (
                         <button
                           key={cat}
                           type="button"
-                          onClick={() => setNewTaskCategory(cat)}
+                          onClick={() => {
+                            setNewTaskCategory(cat);
+                            setCustomCategory(""); // Clear custom input when category pill is selected
+                          }}
                           className={`px-3 py-1 rounded-full text-3xs font-extrabold tracking-wider border transition-fluid uppercase ${
-                            newTaskCategory === cat 
+                            newTaskCategory === cat && !customCategory
                               ? "bg-primary text-white border-primary" 
                               : "bg-white text-txt/55 border-slate-200 hover:bg-slate-50"
                           }`}
@@ -756,6 +946,20 @@ export default function App() {
                           {cat}
                         </button>
                       ))}
+
+                      {/* Custom Category Tag Input */}
+                      <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
+                        <span className="text-[9px] uppercase font-bold text-txt/40 tracking-wider">Or</span>
+                        <input
+                          type="text"
+                          placeholder="Enter custom tag..."
+                          value={customCategory}
+                          onChange={(e) => {
+                            setCustomCategory(e.target.value);
+                          }}
+                          className="bg-white border border-slate-200 focus:border-primary/50 rounded-full px-3 py-1.5 text-3xs outline-none max-w-[140px] font-bold text-txt placeholder:text-txt/30"
+                        />
+                      </div>
                     </div>
                   </form>
 
@@ -844,7 +1048,7 @@ export default function App() {
                   <div className="flex items-center gap-4 mb-8">
                     <button
                       onClick={handleReset}
-                      className="w-11 h-11 rounded-full bg-white hover:bg-slate-50 text-txt/60 border border-slate-250 flex items-center justify-center transition-fluid active:scale-95 shadow-sm"
+                      className="w-11 h-11 rounded-full bg-white hover:bg-slate-50 text-txt/60 border border-slate-255 flex items-center justify-center transition-fluid active:scale-95 shadow-sm"
                       title="Reset"
                     >
                       <RotateCcw className="w-4.5 h-4.5" />
@@ -864,7 +1068,7 @@ export default function App() {
                     <button
                       onClick={handleLap}
                       disabled={!timerActive}
-                      className="w-11 h-11 rounded-full bg-white hover:bg-slate-50 text-txt/60 border border-slate-250 flex items-center justify-center transition-fluid active:scale-95 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-11 h-11 rounded-full bg-white hover:bg-slate-50 text-txt/60 border border-slate-255 flex items-center justify-center transition-fluid active:scale-95 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                       title="Lap Split"
                     >
                       <Activity className="w-4.5 h-4.5" />
@@ -928,8 +1132,8 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB 3: ANALYTICS */}
-          {activeTab === "analytics" && (
+          {/* TAB 3: DAILY PROGRESS */}
+          {activeTab === "progress" && (
             <div className="space-y-8 animate-fade-in-up">
               
               {/* Header Title block */}
@@ -938,7 +1142,7 @@ export default function App() {
                   <TrendingUp className="w-3 h-3" />
                   <span>Performance</span>
                 </span>
-                <h2 className="text-3xl font-extrabold text-txt">Analytics Dashboard</h2>
+                <h2 className="text-3xl font-extrabold text-txt">Daily Progress</h2>
                 <p className="text-xs text-txt/60 font-semibold mt-1">Insight metrics detailing study focus streaks and task completion ratios.</p>
               </div>
 
@@ -986,53 +1190,105 @@ export default function App() {
 
               </div>
 
-              {/* Heatmap module */}
+              {/* GitHub Reference style full-year heatmap */}
               <div className="double-bezel-outer">
                 <div className="double-bezel-inner">
+                  
+                  {/* Contribution count title details */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-3 border-b border-slate-100">
                     <div>
-                      <span className="text-sm font-bold text-txt">Activity heatmap</span>
-                      <p className="text-3xs text-txt/50 font-bold block mt-0.5 uppercase tracking-wider">Click on grid cells to view day metrics</p>
+                      <h3 className="text-sm font-bold text-txt">
+                        {totalYearActivity} contributions in the last year
+                      </h3>
+                      <p className="text-[10px] text-txt/40 font-bold block mt-0.5 uppercase tracking-wider">
+                        Including task logging and deep focus stopwatch sessions
+                      </p>
                     </div>
-
-                    <div className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-txt/40 select-none">
-                      <span>Less</span>
-                      <div className="w-3 h-3 rounded bg-slate-100 border border-slate-200" />
-                      <div className="w-3 h-3 rounded bg-primary/20 border border-primary/20" />
-                      <div className="w-3 h-3 rounded bg-primary/45 border border-primary/30" />
-                      <div className="w-3 h-3 rounded bg-primary/70 border border-primary/50" />
-                      <div className="w-3 h-3 rounded bg-primary border border-primary" />
-                      <span>More</span>
+                    
+                    <div className="text-3xs font-bold bg-slate-100 text-txt/55 px-2.5 py-1 rounded-md border border-slate-200 cursor-pointer hover:bg-slate-200 select-none">
+                      Contribution settings
                     </div>
                   </div>
 
-                  {/* Grid */}
-                  <div className="overflow-x-auto pb-2 -mx-1 px-1">
-                    <div className="flex gap-[3px] min-w-max">
-                      <div className="flex flex-col justify-between text-[8px] font-bold text-txt/30 pr-2 py-0.5 text-right select-none w-5">
-                        <span>Su</span>
-                        <span>Tu</span>
-                        <span>Th</span>
-                        <span>Sa</span>
-                      </div>
-                      
-                      {columns.map((week, wIdx) => (
-                        <div key={wIdx} className="flex flex-col gap-[3px]">
-                          {week.map((cell, cIdx) => {
-                            if (!cell) {
-                              return <div key={`empty-${cIdx}`} className="w-3.5 h-3.5 rounded bg-transparent" />;
-                            }
-                            return (
-                              <button
-                                key={cell.date}
-                                onClick={() => handleCellClick(cell)}
-                                className={`w-3.5 h-3.5 rounded border transition-all ${getCellColor(cell.count)}`}
-                                title={`${cell.date}: ${cell.count} activities`}
-                              />
-                            );
-                          })}
+                  {/* 53-week Heatmap Grid container */}
+                  <div className="bg-[#FFFFFF] border border-slate-150 rounded-xl p-4.5">
+                    <div className="overflow-x-auto pb-3 -mx-2 px-2">
+                      <div className="min-w-max">
+                        
+                        {/* Month Headers aligned above columns */}
+                        <div className="relative h-6 text-txt/50 font-bold text-[9px] select-none flex mb-1">
+                          {/* Width placeholder matching day indicators column (24px) */}
+                          <div className="w-7 shrink-0" />
+                          
+                          {/* Relative wrapper for weeks months mapping */}
+                          <div className="flex gap-[3.5px] relative w-full">
+                            {fullYearColumns.map((week, idx) => {
+                              const matchingLabel = monthLabels.find(label => label.weekIdx === idx);
+                              return (
+                                <div key={idx} className="w-[13px] shrink-0 text-left relative">
+                                  {matchingLabel && (
+                                    <span className="absolute left-0 bottom-0.5 truncate whitespace-nowrap block w-[40px] text-[8px] font-bold text-txt/40 uppercase tracking-wider">
+                                      {matchingLabel.label}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      ))}
+
+                        {/* Grid Matrix Row */}
+                        <div className="flex gap-[3.5px]">
+                          {/* Day-of-week labels on the left (Sun, Mon, Tue, Wed, Thu, Fri, Sat) */}
+                          {/* GitHub layout shows: Mon, Wed, Fri */}
+                          <div className="flex flex-col justify-between text-[8px] font-bold text-txt/30 pr-2 py-0.5 text-right select-none w-5 shrink-0 h-[113.5px]">
+                            <span className="h-[13px] flex items-center justify-end" /> {/* Sun */}
+                            <span className="h-[13px] flex items-center justify-end">Mon</span>
+                            <span className="h-[13px] flex items-center justify-end" /> {/* Tue */}
+                            <span className="h-[13px] flex items-center justify-end">Wed</span>
+                            <span className="h-[13px] flex items-center justify-end" /> {/* Thu */}
+                            <span className="h-[13px] flex items-center justify-end">Fri</span>
+                            <span className="h-[13px] flex items-center justify-end" /> {/* Sat */}
+                          </div>
+
+                          {/* Column list mapping weeks */}
+                          {fullYearColumns.map((week, wIdx) => (
+                            <div key={wIdx} className="flex flex-col gap-[3.5px]">
+                              {week.map((cell, cIdx) => {
+                                if (!cell) {
+                                  return <div key={`empty-${cIdx}`} className="w-[13px] h-[13px] rounded-[2px] bg-transparent" />;
+                                }
+                                return (
+                                  <button
+                                    key={cell.date}
+                                    onClick={() => handleCellClick(cell)}
+                                    className={`w-[13px] h-[13px] rounded-[2px] border transition-all ${getCellColor(cell.count)}`}
+                                    title={`${cell.date}: ${cell.count} activities`}
+                                  />
+                                );
+                              })}
+                            </div>
+                          ))}
+                        </div>
+
+                      </div>
+                    </div>
+
+                    {/* Bottom Legend details */}
+                    <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-[9px] font-bold text-txt/40 border-t border-slate-100 pt-3">
+                      <span className="hover:text-primary transition-fluid cursor-pointer">
+                        Learn how we count contributions
+                      </span>
+                      
+                      <div className="flex items-center gap-1.5 select-none">
+                        <span>Less</span>
+                        <div className="w-[11px] h-[11px] rounded-[2px] bg-slate-100 border border-slate-200" />
+                        <div className="w-[11px] h-[11px] rounded-[2px] bg-primary/20 border border-primary/20" />
+                        <div className="w-[11px] h-[11px] rounded-[2px] bg-primary/45 border border-primary/30" />
+                        <div className="w-[11px] h-[11px] rounded-[2px] bg-primary/70 border border-primary/50" />
+                        <div className="w-[11px] h-[11px] rounded-[2px] bg-primary border border-primary" />
+                        <span>More</span>
+                      </div>
                     </div>
                   </div>
 
@@ -1041,7 +1297,7 @@ export default function App() {
                     <div className="mt-8 bg-slate-50 border border-slate-200 p-5 rounded-xl relative animate-fade-in-up">
                       <button 
                         onClick={() => setHeatmapCellDetails(null)}
-                        className="absolute top-4 right-4 text-3xs font-extrabold uppercase tracking-widest text-txt/40 hover:text-primary hover:bg-slate-200/50 px-2 py-1 rounded-full border border-slate-250 transition-fluid"
+                        className="absolute top-4 right-4 text-3xs font-extrabold uppercase tracking-widest text-txt/40 hover:text-primary hover:bg-slate-200/50 px-3 py-1 rounded-full border border-slate-250 transition-fluid"
                       >
                         Close
                       </button>
@@ -1114,7 +1370,145 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB 4: ABOUT BEACON */}
+          {/* TAB 4: MY PROFILE SECTION */}
+          {activeTab === "profile" && (
+            <div className="space-y-8 animate-fade-in-up">
+              
+              {/* Header Title block */}
+              <div className="pb-4 border-b border-slate-200">
+                <span className="inline-flex items-center gap-1.5 bg-primary/10 border border-primary/25 text-primary px-3 py-1 rounded-full text-[9px] uppercase tracking-widest font-bold mb-3">
+                  <User className="w-3 h-3" />
+                  <span>Customization</span>
+                </span>
+                <h2 className="text-3xl font-extrabold text-txt">My Profile</h2>
+                <p className="text-xs text-txt/60 font-semibold mt-1">Configure your student record, view unlocked milestone awards, and change target focus hours.</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+                
+                {/* Profile Settings Left panel (col-span-5) */}
+                <div className="md:col-span-5 double-bezel-outer">
+                  <div className="double-bezel-inner">
+                    <div className="flex flex-col items-center pb-6 border-b border-slate-100">
+                      {/* User Avatar emoji display */}
+                      <div className="w-18 h-18 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-4xl mb-3 shadow-inner select-none animate-float-medium">
+                        🎓
+                      </div>
+                      <h3 className="text-base font-bold text-txt">{profileName}</h3>
+                      <span className="text-3xs font-extrabold uppercase tracking-widest text-txt/45 mt-0.5">{profileMajor}</span>
+                    </div>
+
+                    {/* Edit Profile fields */}
+                    <div className="space-y-4 mt-5">
+                      <div>
+                        <label className="text-[9px] font-extrabold uppercase tracking-widest text-txt/45 block mb-1">Student Name</label>
+                        <input
+                          type="text"
+                          value={profileName}
+                          onChange={(e) => setProfileName(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-full px-4 py-2 text-xs font-bold text-txt outline-none focus:border-primary/50 transition-fluid"
+                          placeholder="Enter display name..."
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[9px] font-extrabold uppercase tracking-widest text-txt/45 block mb-1">Study Major / Field</label>
+                        <input
+                          type="text"
+                          value={profileMajor}
+                          onChange={(e) => setProfileMajor(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-full px-4 py-2 text-xs font-bold text-txt outline-none focus:border-primary/50 transition-fluid"
+                          placeholder="Enter your field of study..."
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[9px] font-extrabold uppercase tracking-widest text-txt/45 block mb-1">Daily Study Target</label>
+                        <select
+                          value={profileTargetHours}
+                          onChange={(e) => setProfileTargetHours(parseInt(e.target.value, 10))}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-full px-4 py-2.5 text-xs font-bold text-txt outline-none focus:border-primary/50 transition-fluid"
+                        >
+                          <option value="2">2 Hours / Day</option>
+                          <option value="4">4 Hours / Day</option>
+                          <option value="6">6 Hours / Day</option>
+                          <option value="8">8 Hours / Day</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Profile Achievements Right panel (col-span-7) */}
+                <div className="md:col-span-7 double-bezel-outer">
+                  <div className="double-bezel-inner">
+                    <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                      <Award className="w-5 h-5 text-primary" />
+                      <h3 className="text-sm font-bold text-txt">Milestone Awards</h3>
+                    </div>
+
+                    <p className="text-[10px] text-txt/60 font-semibold mb-5 leading-relaxed">
+                      Unlock productivity badges automatically based on your Workspace activity logs. Snowy tracks these records in real-time.
+                    </p>
+
+                    {/* Badge mapping list */}
+                    <div className="space-y-3.5">
+                      {badgesList.map(badge => {
+                        const unlocked = badge.check();
+                        const Icon = badge.icon;
+                        
+                        return (
+                          <div 
+                            key={badge.id}
+                            className={`flex items-center justify-between p-3.5 rounded-bezel-inner border transition-fluid ${
+                              unlocked 
+                                ? "bg-white border-slate-250 shadow-sm" 
+                                : "bg-slate-50/50 border-slate-150 opacity-60"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 ${
+                                unlocked ? badge.color : "text-slate-350 bg-slate-100 border-slate-200"
+                              }`}>
+                                <Icon className="w-5.5 h-5.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <span className={`text-xs font-bold block truncate ${
+                                  unlocked ? "text-txt" : "text-txt/50"
+                                }`}>
+                                  {badge.name}
+                                </span>
+                                <span className="text-[10px] text-txt/55 font-medium leading-tight block mt-0.5 truncate">
+                                  {badge.desc}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Unlock checkbox label */}
+                            <div className="shrink-0 ml-2">
+                              {unlocked ? (
+                                <div className="w-5.5 h-5.5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-inner shadow-emerald-600/10">
+                                  <Check className="w-3.5 h-3.5 stroke-[3.5]" />
+                                </div>
+                              ) : (
+                                <div className="w-5.5 h-5.5 rounded-full border border-slate-200 bg-white flex items-center justify-center">
+                                  <span className="text-[9px] font-bold text-slate-350 select-none">🔒</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+          {/* TAB 5: ABOUT */}
           {activeTab === "about" && (
             <div className="max-w-2xl mx-auto space-y-8 animate-fade-in-up py-4">
               
@@ -1129,7 +1523,6 @@ export default function App() {
                 </p>
               </div>
 
-              {/* Core features block */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 
                 <div className="double-bezel-outer">
@@ -1139,7 +1532,7 @@ export default function App() {
                     </div>
                     <h3 className="font-bold text-xs text-txt mb-1">Encouragement</h3>
                     <p className="text-[10px] text-txt/65 font-medium leading-relaxed">
-                      Coach Beacon updates motivational logs based on task metrics, celebrating both focus blocks and self-care.
+                      Snowy updates motivational logs based on task metrics, celebrating both focus blocks and self-care.
                     </p>
                   </div>
                 </div>
@@ -1170,7 +1563,6 @@ export default function App() {
 
               </div>
 
-              {/* Setup credentials info box */}
               <div className="bg-white p-6 rounded-2xl border border-surface/30">
                 <h3 className="text-sm font-bold text-txt mb-2">Integration Setup</h3>
                 <p className="text-2xs text-txt/65 mb-4 font-semibold leading-relaxed">
